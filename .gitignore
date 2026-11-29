@@ -1,6 +1,10 @@
 node_modules/
 dist/
 out/
+output/
+backups/
+java/
+tests/test_results/
 *.log
 .DS_Store
 Thumbs.db
@@ -11,4 +15,3 @@ winrar/
 *.sqlite3
 *.db
 *.bak
-

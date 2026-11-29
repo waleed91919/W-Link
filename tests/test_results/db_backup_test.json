@@ -1,9 +1,0 @@
-{
-  "timestamp": "2026-10-24T13:59:36.577Z",
-  "tables": [
-    "kunden",
-    "dokumente",
-    "projekte",
-    "positionen"
-  ]
-}

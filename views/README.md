@@ -1,0 +1,135 @@
+# Views
+
+## Overview
+The `views` package encapsulates user interface presentation logic, reactive DOM rendering, event coordination, and IPC communication for the W-Link ERP frontend. Operating within the Electron Renderer process, each view class manages a specific domain screen or modal workflow (e.g. construction measurements, DATANORM imports, VHB Bund EFB calculation sheets, IDS Connect wholesale ordering, invoice and PDF previewing, defect logs, SOKA-BAU wage reporting, and time tracking). In addition to the primary JavaScript view controllers, the package houses modular HTML templates in `views/modals/` and `views/partials/`.
+
+## Interface
+- [`AufmassView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/AufmassView.js#L4-L97): [AufmassView.js:AufmassView] View controller for the interactive Aufmaß calculation modal (`#aufmass-modal`).
+  - `constructor(modalId = 'aufmass-modal')`: Binds view to target modal DOM element.
+  - `init()`: Binds click and input handlers for adding calculation rows, recalculating formulas, and applying totals.
+  - `openModal(posId, onTransfer = null, einheit = 'm²')`: Opens modal, loads existing measurement data via `window.AufmassController.loadAufmassForPosition`, and renders rows.
+  - `closeModal()`: Closes modal overlay.
+  - `addZeile(bezeichnung = '', formel = '')`: Appends a formula calculation row into the table.
+  - `collectZeilenFromDOM()`: Extracts structured line items from table inputs.
+  - `recalculateAll()`: Computes mathematical formulas via `window.AufmassMath.evalFormula` and updates the total quantity.
+  - `applyTotal()`: Persists measurement lines via `window.AufmassController.saveAufmassForPosition` and triggers `onTransferCallback`.
+- [`DatanormView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/DatanormView.js#L5-L167): [DatanormView.js:DatanormView] Wizard controller for DATANORM catalog import and maintenance.
+  - `constructor(modalId = 'datanorm-modal')`: Initializes catalog import modal.
+  - `openModal()`: Mounts modal if missing, retrieves catalogs, and presents import wizard.
+  - `closeModal()`: Hides modal overlay.
+  - `createModalElement()`: Creates and appends modal DOM elements to the document.
+  - `loadKataloge()`: Loads installed catalogs via `window.api.getDatanormKataloge()`.
+  - `renderWizard()`: Renders active wizard step.
+  - `onFilesSelected(event)`: Handles file input selection.
+  - `removeFile(index)`: Removes file from staging list.
+  - `startImport()`: Dispatches selected catalog files to IPC handler `window.api.startDatanormImport()`.
+  - `deleteKatalog(katalogId)`: Deletes catalog via `window.api.deleteDatanormKatalog(katalogId)`.
+- [`EFBView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/EFBView.js#L6-L536): [EFBView.js:EFBView] View controller for public tender pricing sheets (EFB Formblätter 221, 222, 223) according to VHB Bund.
+  - `constructor()`: Initializes EFB view controller.
+  - `loadAndRender(projectId)`: Fetches project calculation and EFB profile via `window.api.getEfbKalkulation(projectId)`.
+  - `renderView(container, data)`: Renders calculation sheets and input tables into container.
+  - `bindEvents(container)`: Binds tab switching, input changes, profile saving, and PDF generation.
+  - `collectProfileFromDOM()`: Reads overhead percentages (KAG, FGK, BGK, W&G) from DOM.
+  - `collectBgkFromDOM()`: Reads job-site overhead breakdown values.
+  - `handleLiveRecalculate()`: Recomputes live price breakdown via `window.EFBController.recalculateFormblatt221`.
+  - `handleSaveProfile()`: Saves EFB profile settings via `window.api.saveEfbProfil()`.
+  - `handleExportPdf(formblatt = '221')`: Generates official VHB Bund PDF via `window.api.generateEfbPdf()`.
+- [`GrosshandelView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/GrosshandelView.js#L6-L557): [GrosshandelView.js:GrosshandelView] Controller for IDS Connect 2.5 wholesale supplier integrations.
+  - `constructor()`: Initializes wholesale interface.
+  - `init()`: Loads supplier accounts and active carts.
+  - `loadData()`: Queries `window.api.getIdsKonten()` and `window.api.getIdsWarenkoerbe()`.
+  - `render()`: Renders account and cart tabs into `#view-grosshandel`.
+  - `switchTab(tab)`: Toggles between carts and supplier accounts.
+  - `refresh()`: Re-queries data and refreshes UI.
+  - `launchShopDirect(kontoId)`: Initiates IDS Connect deep-link jump to supplier webshop via `window.api.launchIdsShop(kontoId)`.
+  - `openQuickLaunchModal()`: Opens quick shop launch dialog.
+  - `viewCartDetails(cartId)`: Inspects cart item details.
+  - `openImportModal(cartId)`: Opens dialog to import cart items into project or invoice documents.
+  - `executeImport(cartId)`: Executes cart line item transfer via `window.api.importCartToDocument()`.
+  - `deleteCart(cartId)`: Deletes cart via `window.api.deleteIdsWarenkorb(cartId)`.
+  - `openKontoModal(kontoId = null)`: Opens supplier credentials configuration dialog.
+  - `saveKonto(event, kontoId)`: Validates and saves supplier configuration via `window.api.saveIdsKonto()`.
+  - `deleteKonto(id)`: Deletes supplier account via `window.api.deleteIdsKonto(id)`.
+- [`InvoiceView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/InvoiceView.js#L4-L293): [InvoiceView.js:InvoiceView] Controller managing invoice forms, real-time total updates, and PDF previews.
+  - `constructor(formatCurrencyFn)`: Initializes invoice view, exposing global instance `window.invoiceView`.
+  - `initPdfModalEvents()`: Binds Escape key listener and PDF preview modal controls.
+  - `bindPdfModalControls()`: Configures print, save, email, and close handlers on `#pdf-preview-modal`.
+  - `openPdfPreview(htmlContent, filename = 'Rechnung.pdf')`: Injects HTML content and opens PDF preview dialog.
+  - `closePdfPreview()`: Closes PDF preview modal.
+  - `getFormData(currentPositions, currentVerrechnungen, currentProjekt)`: Extracts document metadata and form values from DOM inputs.
+  - `updateTotalsUI(calculated)`: Updates DOM text and visibility for subtotal, tax rows, security retentions, and grand totals.
+  - `handleInputEvent(...)`: Debounces input events and executes real-time recalculations.
+- [`KalkulationView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/KalkulationView.js#L6-L388): [KalkulationView.js:KalkulationView] Panel controller for project pricing calculations.
+  - `constructor(containerId = 'pd-panel-kalkulation')`: Sets target container.
+  - `loadAndRender(projectId)`: Loads project calculation data via `window.api.getProjectKalkulation(projectId)`.
+  - `render(container)`: Generates calculation markup for labor, materials, equipment, and markup rates.
+  - `onProfileChange()`: Re-computes calculations while preserving active cursor selection in inputs.
+  - `saveProfile()`: Persists calculation profile via `window.api.saveProjectKalkulationProfil()`.
+- [`MaengelView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/MaengelView.js#L16-L408): [MaengelView.js:MaengelView] Dashboard controller for defect management (Mängelkataster) under VOB/B.
+  - `constructor(containerId = 'view-maengel')`: Sets container ID.
+  - `loadAndRender(filterOverrides = {})`: Fetches defect register via `window.api.getMaengelKataster()`.
+  - `render(container)`: Renders KPI status cards, filter bar, and defect table.
+  - `onSearch(e)`: Filters defects by search query.
+  - `onFilterChange()`: Applies status and priority filters.
+  - `applyStatusFilter(type)`: Applies quick filters (e.g. overdue defects).
+  - `openCreateModal(projectId = null)`: Opens defect creation dialog.
+  - `submitCreateMangel()`: Submits new defect record via `window.api.saveMangel()`.
+  - `openMahnungModal(mangelId, stufe = 1)`: Generates official VOB/B warning notice via `window.api.generateMahnschreiben()`.
+  - `openDetailModal(mangelId)`: Opens defect detail view via `window.api.getMangelDetails()`.
+- [`SokaBauView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/SokaBauView.js#L16-L553): [SokaBauView.js:SokaBauView] Controller for SOKA-BAU wage reporting and subcontractor compliance verification.
+  - `constructor()`: Initializes view state.
+  - `init()`: Loads initial reports and subcontractor audit statuses.
+  - `loadData()`: Queries `getSokaMeldungen`, `auditAllSubcontractors`, and active calculation data.
+  - `render()`: Renders monthly wage reporting, subcontractor compliance, and export audit tabs.
+  - `switchTab(tab)`: Toggles between active tabs.
+  - `onMonthChange(newMonth)`: Triggers recalculation for selected month.
+  - `onGebietChange(newGebiet)`: Updates tariff region ('WEST', 'OST', 'BERLIN').
+  - `recalculateMeldung()`: Computes contribution amounts via `window.api.calculateSokaMeldung()`.
+  - `saveActiveMeldung()`: Persists monthly report via `window.api.saveSokaMeldung()`.
+  - `exportFiles(meldungId = null)`: Exports electronic submission files via `window.api.exportSokaFiles()`.
+  - `openNachweisModal(subId = null)`: Opens subcontractor exemption certificate modal.
+  - `saveNachweis(event)`: Saves exemption certificate via `window.api.saveSubcontractorNachweis()`.
+- [`ZeiterfassungView`](file:///f:/server/Rechnungsprogramm_Geb_V2/views/ZeiterfassungView.js#L15-L352): [ZeiterfassungView.js:ZeiterfassungView] Controller for time recording, employee management, and monthly reports.
+  - `constructor()`: Initializes time tracking controller.
+  - `render()`: Renders primary navigation header and delegates to sub-tab renderers.
+  - `renderSubTabContent()`: Switches between time tracking, employee master data, monthly reports, and VOB/B claim tabs.
+  - `renderZeitenTab()`: Renders daily time log and timer controls.
+  - `renderMitarbeiterTab()`: Renders employee profiles and wage groups.
+  - `renderMonatsberichtTab()`: Renders monthly time evaluations.
+  - `renderVobTab()`: Renders VOB/B § 2 Abs. 5/6 delay and obstruction logs.
+- Subdirectories:
+  - [`views/modals`](./modals/README.md): Modular HTML partials and domain bundles for 29 dialogs and form overlays.
+  - `views/partials`: Modular HTML templates (`view-*.html`) dynamically mounted into `#main-content` by `js/view-loader.js`.
+
+## Invariants
+- `[AufmassView.js:window.AufmassMath]`: Math calculations require `window.AufmassMath.evalFormula`; malformed mathematical strings evaluate to 0 with error indicator borders.
+- `[DatanormView.js:files]`: DATANORM file import requires at least one staged file before triggering import IPC.
+- `[EFBView.js:projectId]`: EFB sheets require a valid `projectId` to load, calculate, or export data.
+- `[GrosshandelView.js:saveKonto]`: Requires non-empty supplier credentials (`name` and `url`).
+- `[InvoiceView.js:DOM bindings]`: Relies on specific DOM element IDs for totals rendering (`#zwischensumme-wert`, `#gesamt-brutto-wert`, `#tax-breakdown-container`, `#pdf-preview-modal`).
+- `[KalkulationView.js:cursor preservation]`: Must preserve active input cursor positions (`selectionStart` / `selectionEnd`) during live DOM recalculations.
+- `[MaengelView.js:validation]`: Saving a defect requires both `projektId` and `titel`.
+- `[SokaBauView.js:gebiet]`: Valid contribution regions are restricted to `'WEST'`, `'OST'`, and `'BERLIN'`.
+- `[ZeiterfassungView.js:Renderer-Modul]`: Strictly scoped to the Electron Renderer process; must not include `module.exports` or Node `require()` calls.
+
+## Side Effects
+- `[AufmassView.js:applyTotal]`: Modifies DOM display classes and invokes controller to persist Aufmaß data to SQLite.
+- `[DatanormView.js:startImport]`: Transmits catalog files over IPC for parsing and database storage.
+- `[DatanormView.js:deleteKatalog]`: Deletes catalog records from database.
+- `[EFBView.js:handleSaveProfile]`: Persists EFB configuration profile to SQLite.
+- `[EFBView.js:handleExportPdf]`: Generates PDF documents and launches print/preview dialogs.
+- `[GrosshandelView.js:launchShopDirect]`: Launches external browser window for IDS Connect session.
+- `[GrosshandelView.js:executeImport]`: Inserts cart items into document line items in SQLite.
+- `[GrosshandelView.js:saveKonto/deleteKonto]`: Modifies supplier accounts in SQLite.
+- `[InvoiceView.js:openPdfPreview]`: Injects HTML into preview DOM container and shows modal dialog.
+- `[KalkulationView.js:saveProfile]`: Persists project calculation profile to SQLite.
+- `[MaengelView.js:submitCreateMangel]`: Inserts defect record into SQLite.
+- `[MaengelView.js:openMahnungModal]`: Opens print preview window for generated VOB/B notice letter.
+- `[SokaBauView.js:saveActiveMeldung]`: Saves monthly SOKA-BAU report in SQLite.
+- `[SokaBauView.js:exportFiles]`: Generates electronic report file and triggers file download.
+- `[SokaBauView.js:saveNachweis]`: Saves subcontractor compliance certificate in SQLite.
+- `[ZeiterfassungView.js:render]`: Modifies container DOM elements in `#view-zeiterfassung`.
+- Global Scope Registration: Exposes view constructors (`window.AufmassView`, `window.DatanormView`, `window.EFBView`, `window.GrosshandelView`, `window.InvoiceView`, `window.invoiceView`, `window.KalkulationView`, `window.MaengelView`, `window.SokaBauView`, `window.ZeiterfassungView`) onto the global `window` object.
+
+## Verification
+- Run: `npm test`
