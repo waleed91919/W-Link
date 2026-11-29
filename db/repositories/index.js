@@ -6,8 +6,6 @@ const createDocumentRepo = require('./document_repo');
 const createKundenArtikelRepo = require('./kunden_artikel_repo');
 const createAufmassRepo = require('./aufmass_repo');
 const createControllingBautagebuchRepo = require('./controlling_bautagebuch_repo');
-const createObjektReinigungRepo = require('./objekt_reinigung_repo');
-const createDauerrechnungRepo = require('./dauerrechnung_repo');
 const createBankingRepo = require('./banking_repo');
 const createEfbRepo = require('./efb_repo');
 const createBackupRepo = require('./backup_repo');
@@ -18,6 +16,7 @@ const createSokabauSubcontractorRepo = require('./sokabau_subcontractor_repo');
 const createSystemRepo = require('./system_repo');
 const { createGaebRepo } = require('./gaeb_repository');
 const { createGaebTenderRepo } = require('./gaeb_tender_repo');
+const createWorkflowRepo = require('./workflow_repo');
 
 function initRepositories(deps) {
     const { db, dbQuery, dbRun, appendAuditLog, auditLogger, backupService, dbPath } = deps;
@@ -41,22 +40,6 @@ function initRepositories(deps) {
 
     const controllingBautagebuchRepo = createControllingBautagebuchRepo({
         db, dbQuery, dbRun, appendAuditLog, auditLogger, getEinstellung, dbAPI
-    });
-
-    const objektReinigungRepo = createObjektReinigungRepo({
-        db, dbQuery, dbRun, appendAuditLog, dbAPI
-    });
-
-    const dauerrechnungRepo = createDauerrechnungRepo({
-        db, dbQuery, dbRun, appendAuditLog, dbAPI,
-        applyDocumentWrite: documentRepo.applyDocumentWrite,
-        getDocumentWithChildren: documentRepo.getDocumentWithChildren,
-        baueObjektPfad: objektReinigungRepo.baueObjektPfad,
-        loeseObjektEmpfaengerAuf: objektReinigungRepo.loeseObjektEmpfaengerAuf,
-        ladeObjekteState: objektReinigungRepo.ladeObjekteState,
-        leseZuschlagsProfil: objektReinigungRepo.leseZuschlagsProfil,
-        kalkuliereLvPosition: objektReinigungRepo.kalkuliereLvPosition,
-        OBJEKT_EBENEN: objektReinigungRepo.OBJEKT_EBENEN
     });
 
     const bankingRepo = createBankingRepo({
@@ -95,19 +78,22 @@ function initRepositories(deps) {
         db, appendAuditLog, dbAPI
     });
 
+    // Vorgangs-Strang: Orchestrierung erst NACH kompletter Facade assemblieren
+    // (nutzt dbAPI.saveDocument/getDocumentById/mergeSchlussaufmass/getNachtraege lazily)
+    const workflowRepo = createWorkflowRepo({ db, dbQuery, dbRun, appendAuditLog, dbAPI });
+
     // Assemble the facade object with all repository methods
     Object.assign(
         dbAPI,
         // GoBD B-3: Atomares Belegladen & Full State
         { getDocumentById: documentRepo.getDocumentById },
         { getDokumente: documentRepo.getDokumente },
+        workflowRepo,
         systemRepo,
         aufmassRepo,
         kundenArtikelRepo,
         documentRepo,
         controllingBautagebuchRepo,
-        objektReinigungRepo,
-        dauerrechnungRepo,
         backupRepo,
         bankingRepo,
         efbRepo,
@@ -126,8 +112,6 @@ function initRepositories(deps) {
             kundenArtikelRepo,
             aufmassRepo,
             controllingBautagebuchRepo,
-            objektReinigungRepo,
-            dauerrechnungRepo,
             bankingRepo,
             efbRepo,
             backupRepo,
@@ -137,7 +121,8 @@ function initRepositories(deps) {
             sokabauRepo,
             gaebRepo,
             gaebTenderRepo,
-            systemRepo
+            systemRepo,
+            workflowRepo
         }
     };
 }
@@ -148,8 +133,6 @@ module.exports = {
     createKundenArtikelRepo,
     createAufmassRepo,
     createControllingBautagebuchRepo,
-    createObjektReinigungRepo,
-    createDauerrechnungRepo,
     createBankingRepo,
     createEfbRepo,
     createBackupRepo,

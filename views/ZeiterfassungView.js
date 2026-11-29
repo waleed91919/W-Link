@@ -22,6 +22,18 @@ class ZeiterfassungView {
 
     async render() {
         return `
+            <!-- Übergeordnete Tab-Leiste: Stunden & Compliance -->
+            <div class="flex border-b border-slate-200 bg-white rounded-lg px-4 pt-2 gap-2 shadow-sm mb-6">
+                <button type="button" class="flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 border-primary text-primary transition-all">
+                    <span>⏱️</span>
+                    <span>Stundenerfassung (ArbZG / MiLoG)</span>
+                </button>
+                <button type="button" onclick="navigateTo('sokabau')" class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-all cursor-pointer">
+                    <span>🏛️</span>
+                    <span>SOKA-BAU &amp; Nachunternehmer (§ 48b EStG)</span>
+                </button>
+            </div>
+
             <div class="view-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                 <div>
                     <h1 style="font-size: 24px; font-weight: bold; color: var(--text-color, #1e293b);">
@@ -287,7 +299,7 @@ class ZeiterfassungView {
         try {
             const res = await window.api.deleteZeiteintrag(uuid, {
                 reason: reason.trim(),
-                user: (typeof state !== 'undefined' && state.user) || 'Desktop-User'
+                user: (typeof window !== 'undefined' && window.state && window.state.user) || 'Desktop-User'
             });
             if (res && res.error) {
                 alert(`Fehler beim Löschen: ${res.error}`);
@@ -316,11 +328,11 @@ class ZeiterfassungView {
     }
 
     static openNewZeiteintragModal() {
-        alert('Bitte erfassen Sie Arbeitszeiten mobil über die PWA oder über die Schnellerfassung.');
+        alert('Bitte erfassen Sie Arbeitszeiten über die Schnellerfassung.');
     }
 
     static openNewVobModal() {
-        alert('Bitte erfassen Sie VOB/B Meldungen mobil über die PWA oder über das Projektmenü.');
+        alert('Bitte erfassen Sie VOB/B Meldungen über das Projektmenü.');
     }
 
     static openNewMitarbeiterModal() {
@@ -350,6 +362,4 @@ class ZeiterfassungView {
 if (typeof window !== 'undefined') {
     window.ZeiterfassungView = ZeiterfassungView;
 }
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = ZeiterfassungView;
-}
+// IPC-Disziplin: Renderer-Modul — kein module.exports / kein Node-require.

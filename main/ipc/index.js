@@ -5,10 +5,10 @@ const nachtragBau = require('./ipc-nachtrag-bau');
 const banking = require('./ipc-banking');
 const kalkulation = require('./ipc-kalkulation');
 const zeiterfassung = require('./ipc-zeiterfassung');
-const sync = require('./ipc-sync');
 const compliance = require('./ipc-compliance');
 const system = require('./ipc-system');
 const gaeb = require('./ipc-gaeb');
+const workflow = require('./ipc-workflow');
 
 function registerAllIpc(ipcMain, context = {}) {
     core.register(ipcMain, context);
@@ -18,10 +18,10 @@ function registerAllIpc(ipcMain, context = {}) {
     banking.register(ipcMain, context);
     kalkulation.register(ipcMain, context);
     zeiterfassung.register(ipcMain, context);
-    sync.register(ipcMain, context);
     compliance.register(ipcMain, context);
     system.register(ipcMain, context);
     gaeb.register(ipcMain, context);
+    workflow.register(ipcMain, context);
 }
 
 module.exports = {
@@ -33,8 +33,8 @@ module.exports = {
     banking,
     kalkulation,
     zeiterfassung,
-    sync,
     compliance,
     system,
-    gaeb
+    gaeb,
+    workflow
 };

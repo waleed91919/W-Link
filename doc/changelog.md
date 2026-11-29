@@ -1,5 +1,84 @@
 # Changelog / Fortschritt
 
+## 17.10.2026 (Vollständiger Rückbau PWA & Sync Hub / Mobile Baustellenbegleiter)
+- **Ziel & Anforderung:** Die PWA-Funktion (mobiler Baustellenbegleiter) und der zugehörige Desktop-Sync-Hub wurden auf Wunsch des Anwenders restlos aus dem Projekt ausgebaut (Option B), um die Anwendung schlanker zu halten, offene Netzwerk-Ports zu beseitigen und die Benutzeroberfläche von ungenutzten Menüpunkten zu befreien.
+- **Frontend & Navigation:**
+  - `code.html`: Navigations-Eintrag `nav-sync` („PWA & Sync Hub“), View-Container `view-sync` und Skripteinbindung `views/SyncView.js` entfernt.
+  - `js/navigation.js`: Route `sync` aus dem Router (`viewConfig`), dem `views`-Array sowie `EXPERIMENTAL_VIEWS` entfernt.
+  - `views/ZeiterfassungView.js`: Hinweis-Dialoge bereinigt (PWA-Verweise aus Zeiterfassungs- und VOB/B-Erstellung entfernt).
+  - `views/SyncView.js` & `views/partials/view-sync.html`: Gelöscht.
+  - `js/view-loader.js`: Mittels `node scripts/sync_views.js` neu generiert (von 19 auf 18 Kern-Views synchronisiert).
+- **Backend, IPC & Repositories:**
+  - `preload.js`: Alle 7 Sync-Kanäle (`getSyncStatus`, `configureSyncServer`, `startSyncServer`, `stopSyncServer`, `getSyncPairingPayload`, `getSyncConflicts`, `resolveSyncConflict`) entfernt.
+  - `main/ipc/index.js`: `ipc-sync` aus Importen, Registrierung (`registerAllIpc`) und Modul-Exporten entfernt.
+  - `main.js`: Autostart (`syncIpc.autoStartSyncServer(db)`) und Shutdown-Hook (`syncIpc.stopSyncServer()`) bereinigt.
+  - `db/repositories/zeiterfassung_repo.js`: Unbenutzte Sync-Schlichtungsmethoden (`resolveSyncConflict`, `getSyncConflicts`) entfernt.
+  - Gelöschte Backend-Dateien: `main/sync-server.js`, `main/sync-config.js`, `main/sync-bundle-importer.js`, `main/hlc.js`, `main/ipc/ipc-sync.js` und das Verzeichnis `main/sync/` (WebSockets, Foto-Uploads, HLC/Idempotenz-Engine).
+- **PWA-Client:**
+  - Der gesamte Ordner `pwa/` (App-Shell, `manifest.webmanifest`, ServiceWorker `sw.js`, IndexedDB/Dexie, Mobile Touch-UI, REB-Aufmaß mobil, Camera-Engine, Barcode- & BLE-Treiber) wurde restlos gelöscht.
+- **Testsuiten:**
+  - Sync-spezifische Testdateien entfernt: `tests/sync_client_security.test.js`, `tests/sync_p0_negativmatrix.test.js`, `tests/sync_photo_magic_bytes.test.js`, `tests/sync_server_security.test.js` und `tests/phase5_stufe1_2_3.test.js`.
+  - `tests/phase3_zeiterfassung_pwa_sync.test.js` zu `tests/phase3_zeiterfassung.test.js` migriert und auf die 4 Desktop-Kern-Testfälle (Schema/Migration, ArbZG-Engine, BRTV-Bau Wegezeiten, VOB/B Bautagebuch) konzentriert.
+- **Verifikation:**
+  - `tests/view_templates_integrity.test.js`: 18/18 View-Templates erfolgreich verifiziert.
+  - `tests/ui_fokusmodus.test.js`: 3/3 bestanden.
+  - `tests/phase3_zeiterfassung.test.js`: 4/4 bestanden.
+  - `tests/money_rounding.test.js` & `tests/zeiterfassung_milog.test.js`: 100% grün.
+
+## 16.10.2026 (Vorgangs-Strang End-to-End: GAEB → Angebot → AB → Aufmaß DA11 → Abschlag → Nachtrag → Schluss → OPOS → Einbehalt-Freigabe)
+- **Ziel:** Ein einziger ununterbrochener Datenstrang ohne manuelles Abtippen von Zahlen (IDs/Herkunft statt Neu-Erfassung). Audit via 3 Subagents: Teilstrecken existierten (GAEB→Angebot-Generator, Nachtrag→Rechnung idempotent, OPOS-Matching, J1-Verrechnungs-Guards), aber 11 Bruchstellen rissen die Kette ab.
+- **Neu `controllers/WorkflowController.js` (rein, DB-frei):** `buildRechnungFromVorgaenger` (Angebot/Auftrag/Lieferschein → speicherfertige Rechnung mit `parent_angebot_id`/`source_auftrag_id`/Positions-Herkunft), `buildPositionenFromAufmass`, `buildSchlussrechnung` (gemessene Menge gewinnt, Nachtrag-Doppel → `skippedOz`, Verrechnungen automatisch), `parseDa11ToImport`, `sollBetrag/offenerBetrag` (zahlbetrag-scharf), `buildRetentionRelease` (nur HELD, Bürgschaft braucht Referenz), `nextBelegNr`, `normalizeOz` (DA11 ohne Punkte ↔ LV mit Punkten).
+- **Neu `db/repositories/workflow_repo.js` + `main/ipc/ipc-workflow.js` (+preload, 8 Kanäle):** `createRechnungFromAngebot/Auftrag`, `createAbschlagFromAufmass` (nur VERIFIED-Blätter, 0-€-Positionen werden gemeldet statt gebucht), `createSchlussrechnung` (J1-konform, Nachtrag-LV-Übernahme inklusive), `verifyAufmassBlatt`, `getSecurityRetentions`/`releaseSecurityRetention`, `getVorgangskette` (ein Strang lesbar).
+- **Schema-Herkunft (frisch + Migration):** `dokumente(herkunft_typ/herkunft_id/source_auftrag_id)`, `positionen(aufmass_blatt_id/quelle/zeitstempel/nachtrag_id/pos_id/herkunft_typ/herkunft_id)`, `aufmass_zeilen(projekt_position_id)`; `document_repo` persistiert sie dynamisch (PRAGMA-geschützt, Minimalschemata brechen nicht) + legt `security_retentions(HELD)` beim Speichern automatisch an (VOB/B § 17).
+- **Aufmaß-Lücken geschlossen:** `aufmass:importDA11` (Gegenstück zum Export, DRAFT + Freigabe-Workflow), OZ-Match normalisiert (DA11-`01020030` findet LV-`01.02.0030`), Preisfindung inkl. Quell-Angebot (`source_angebot_id`) + AB (`auftrag`), `getKumulativeAbrechnung` zahlbetrag-scharf (Rest = Soll − bezahlt).
+- **OPOS-Einbehalt-Fix:** Matching (`opos-matching.js` beide Pässe) + Buchung/Storno (`reconciliation_repo.js`) rechnen gegen `zahlbetrag` statt `brutto` — eine Abschlagszahlung in exakter Höhe matcht jetzt `EXACT_INVOICE_AND_AMOUNT` statt ewigem Teilzahlungs-Rest in Einbehalt-Höhe.
+- **GAEB→EFB:** Generator kopiert UP-EKT-Summe nach `positionen.ek` (spaltentolerant); tote Renderer-Funktionen in `aufmass-export.js` neu implementiert (DA11-/X31-Export, X31-/DA11-Import, GAEB-Dropzone via `GAEBEngine.parseGAEBXML`); Übergabe-Modal mit Abschlag-/Schluss-Erzeugung + Einbehalt-Freigabe-Panel; DA11-Import-Buttons im Projekt-Tab.
+- **Verifikation:** `tests/workflow_e2e.test.js` 10/10 (9 rein + 1 volle Kette Angebot→AB→Projekt→DA11→Abschlag→OPOS→Nachtrag→Schluss→Freigabe auf `:memory:`); Regression in Electron: j9 6/6, uebergaben 5/5, verify_schema_identity, ab 3/3, opos (PASSED-Marker), gutschrift-nachtrag 11/11, data_integrity 38/38, angebot_lifecycle 16/17 (Test 10 Legacy-Migration per Stash-Baseline auch ohne diese Änderungen rot = vorbestehend). `node --check` alle geänderten Dateien OK.
+- **Umgebungshinweis:** `better-sqlite3` ist für Electrons Node-ABI gebaut — NICHT per `npm rebuild` für System-Node umbauen (bricht den App-Start mit NODE_MODULE_VERSION-Fehler; Original wiederhergestellt + in Electron verifiziert). DB-Tests laufen via Electron-as-Node-Harness (Muster `j9-gaeb-generator.test.js`).
+
+## 16.10.2026 (SSoT kaufmännische Rundung: js/money.js, EN 16931 pro Steuer-Bucket)
+- **Audit via 3 Subagents (Editor+Project, InvoiceModel+Cumulative, ZUGFeRD+DATEV):**
+  - 4 parallele `round2`-Kopien mit fast identischer Formel (`InvoiceController`, `AngebotController`, `EInvoiceViewer`, plus implizit `EInvoiceEngine`-Fassade); 12x EPSILON-loses `Math.round(*100)/100` in `CumulativeBillingController`; 1x `Math.round(netto*%)/100` in `editor-calculation.js`; 3 inkonsistente Pfade in `project-calculations.js` (nur 1 rundete); 5x rohes `toFixed(2)` in `datev.js` (Binärfehler `2.675->2.67`); `InvoiceModel.js` rundet gar nicht; `main/zugferd-builder.js` bettet nur fertige `xmlString` ein (keine eigene Rundung — XML kommt aus `einvoice-viewer.js:computeTotals`).
+- **Neu `js/money.js` (einzige Quelle):** `Money.round2` (EPSILON, nicht-finit->0), `percent`, `taxFor` (AE/13b->0, EN16931 je Bucket), `sum2`, `toFixed2`, `toDatev` (Komma, abs). Isomorph (window/globalThis/require), geladen in `code.html` direkt nach `js/state.js`.
+- **Umgestellt (10 Dateien):** `InvoiceController.round2`, `AngebotController.round2`, `EInvoiceViewer.round2` delegieren an `Money`; `CumulativeBillingController` nutzt `R/P/taxFor`, rundet Vor-Summen sofort (kein ungerundet-intern vs. gerundet-ausgegeben mehr); `editor-calculation.js` Einbehalt via `Money.percent`; `project-calculations.js` alle 3 Pfade via SSoT; `datev.js` alle Beträge via `Money.toDatev`; `banking-utils.js` Dedupe-Hash via SSoT.
+- **Verifikation:** `node --check` 10 Dateien OK; `tests/money_rounding.test.js` 9/9 grün (Grenzfälle 2.675/1.005, Delegations-Bitidentität, VOB-Kennzahlen 1000/5%/19% -> 50/190/1190/1140, kein 0,01-Drift); `tests/zugferd.test.js` 19/19 grün (XML-Summen unverändert). Restliche `Math.round`-Treffer nur noch Fallbacks (identische Formel, greift nur wenn `Money` nicht geladen) + Datums-`diffDays` (kein Geld).
+- **Regel (bleibend):** Kein neues `Math.round(*100)/100` oder rohes `toFixed(2)` für Euro-Beträge — immer `Money.*` aus `js/money.js`.
+
+## 16.10.2026 (IPC- & Repository-Disziplin: strikte typisierte Kanäle, keine direkten DB-Zugriffe im Frontend)
+- **Audit via 4 Subagents (`js/*`, `views/*`, `main/ipc/*` + `db/repositories/*`, Bootstrapping):**
+  - `js/`: 3 echte Verstöße (`gaeb_x84_validator.js`, `gaeb_x84_mapper.js`, `gobd.js`) + 2 historische `code.html`-Kommentare, Rest OK (kein `better-sqlite3`/`ipcRenderer`/`window.db` im Renderer).
+  - `views/`: 0 Verstöße (kein SQL/`require`/`ipcRenderer`), nur historisch: Bare-`onclick`, manuelle Modal-Templates, `module.exports`, `README`-Historie.
+  - Bootstrapping: `code.html` (532 Zeilen Hülle) + `modal-loader.js`-Cache aktiv, aber ohne DB-Logik.
+- **Fixes (13 Dateien):**
+  - `js/gaeb_x84/gaeb_x84_validator.js`, `gaeb_x84_mapper.js`, `index.js`: kein `require(../../db/...)`, kein `db.prepare/SELECT` mehr. Reine Funktionen mit `draftData`/`settings` als plain objects. Legacy `(db,id)` nur via injiziertem Repository-Loader (Node/Main/Tests), im Renderer strikt abgewiesen.
+  - `db/repositories/gaeb_tender_repo.js` (`getTenderDraftForExport`): lädt `draftData` + `einstellungen` selbst, ruft reine X84-Funktionen.
+  - `main/ipc/ipc-gaeb.js`: `validate-x84-export`/`export-x84` validieren IDs, laden via `dbAPI.loadTenderDraft`, Settings via `dbAPI.getEinstellung/getFullState` (kein `db.prepare` im Handler); `save/load/delete/link/get-linked/get-original` + `create-angebot` validiert.
+  - `preload.js`: neue typisierte Kanäle `getEinstellung`, `getKumulativeAbrechnung`, `saveGaebImport`, `loadGaebImport`, `deleteGaebImport`, `linkGaebAngebot`, `getGaebLinkedAngebote`, `getGaebOriginalBuffer`.
+  - `main/ipc/ipc-core.js`: `db:getEinstellung` (validiert); `ipc-aufmass.js`: `db:getKumulativeAbrechnung` validiert.
+  - `js/gobd.js`: kein top-level `require('crypto'/'../main/audit')` mehr — lazy nur Main/Node, Renderer via internem SHA-256-Fallback bzw. `window.api`/`audit:verify`.
+  - `js/berichte.js`, `js/dauerrechnungen.js`: `code.html`-Kommentare auf `views/*` + `view-loader` + `window.api` korrigiert.
+  - `views/SyncView.js`, `ZeiterfassungView.js`: `module.exports` entfernt, `state.user` → `window.state.user`.
+- **Verifikation:**
+  - `node --check` alle Kern-Dateien: OK. Pure-Calls (Validator, `getBidderAddress(settings)`, GoBD-Hash 64 Hex): OK.
+  - Grep: `js/` ohne `db.prepare/SELECT`, `views/` ohne DB-Muster.
+  - `node --test tests/gobd_protection.test.js tests/gaeb_validation.test.js tests/modal_modularization.test.js`: 12/12 grün.
+- **Regel (bleibend):** Frontend (`js/*`, `views/*`) nur via `window.api.*` → `main/ipc/*` (validiert) → `db/repositories/*` → SQLite. Kein `require(db)`, kein `better-sqlite3`, kein `ipcRenderer`, kein SQL im Renderer.
+
+## 07.10.2026 (Architektur-Review Umsetzung: sync_views + Preload-Härtung)
+- **Template-Drift-Schutz (`views/partials/` -> `js/view-loader.js`):**
+  - Neu `scripts/sync_views.js` analog `scripts/sync_modals.js`: 19 `view-*.html` einlesen, `VIEW_TEMPLATES` neu bauen, Loader-Logik `initViews/replaceWith` beibehalten. `node scripts/sync_views.js` regeneriert byte-identisch (204956 Bytes, 19 Templates).
+  - `package.json`: nur `"sync-views": "node scripts/sync_views.js"` ergänzt.
+  - Neu `tests/view_templates_integrity.test.js`: prüft pro Partial Key + Inhalt in `js/view-loader.js` (3/3 grün).
+  - Befund aus `ARCHITEKTUR_REVIEW_BERICHT.md` Kap. 4 korrigiert: kein akuter Drift (alle 19 identisch), Modals sind 38 Einzel + 8 `*-modals.html` Bundles, `sync_modals.js:7` überschreibt Aggregate nicht.
+- **Preload-Härtung (`preload.js`, `js/gaeb_tender/tender_controller.js`):**
+  - `preload.js:234` Wildcard `invoke` entfernt, neu `listGaebImports()`; `listTenderDrafts/createTenderDraft/saveTenderDraft/loadTenderDraft/cloneTenderDraft/validateX84Export/exportX84` wiederverwendet.
+  - `tender_controller.js`: `getIpc()` prüft 8 benannte Methoden, alle 16 `api.invoke('gaeb:...')` ersetzt: `list-imports` -> `listGaebImports()`, `list-tender-drafts` -> `listTenderDrafts(id)`, `create-tender-draft` -> `createTenderDraft(id)`, `load-tender-draft` -> `loadTenderDraft(id)`, `save-tender-draft` -> `saveTenderDraft(id,payload)`, `clone-tender-draft` -> `cloneTenderDraft(id,opt)`, `validate-x84-export` -> `validateX84Export(id)`, `export-x84` -> `exportX84(id)`.
+  - Test-Mocks in `tests/gaeb_x84_export.test.js` und `tests/gaeb_tender_view_regression.test.js` auf benannte Methoden umgestellt.
+- **Verifikation:**
+  - `node --test tests/view_templates_integrity.test.js tests/gaeb_x84_export.test.js tests/gaeb_tender_view_regression.test.js tests/gaeb_tender_pricing.test.js`: 11/11 grün. Grep `api.invoke` in `js/`: 0, `invoke:` in `preload.js`: 0.
+  - Full `npm test` in dieser Umgebung mit `ERR_DLOPEN_FAILED better_sqlite3 (128 vs 141)` rot – vorbestehendes Env-Problem, CI (`.github/workflows/tests.yml` existiert) nutzt `npm rebuild`.
+- **Details:** siehe `doc/architektur_review_umsetzung_2026-10-07.md`. `InvoiceController` bewusst nicht aufgespalten.
+
 ## 28.09.2026 (liesen.txt: Juristische Korrektur der § 13b Terminologie & natives printToPDF-Rendering)
 - **Juristisch korrekte § 13b Terminologie (Steuerschuldnerschaft statt «steuerfrei» / kein 0%-Steuersatz):**
   - **Reverse Charge ist keine Steuerbefreiung:** Nach § 13b UStG ist die Bauleistung nicht steuerfrei, sondern die Steuerschuldnerschaft verlagert sich auf den Leistungsempfänger.

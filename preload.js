@@ -34,8 +34,19 @@ contextBridge.exposeInMainWorld('api', {
     deleteAufmassBlatt: (blattId) => ipcRenderer.invoke('db:deleteAufmassBlatt', blattId),
     mergeSchlussaufmass: (projectId) => ipcRenderer.invoke('db:mergeSchlussaufmass', projectId),
     exportDA11: (projectId, blattId) => ipcRenderer.invoke('aufmass:exportDA11', projectId, blattId),
+    importDA11: (projectId, da11Content) => ipcRenderer.invoke('aufmass:importDA11', projectId, da11Content),
     exportGAEBX31: (projectId, blattId) => ipcRenderer.invoke('aufmass:exportGAEBX31', projectId, blattId),
     importGAEBX31: (projectId, xmlContent) => ipcRenderer.invoke('aufmass:importGAEBX31', projectId, xmlContent),
+
+    // --- Vorgangs-Strang: GAEB → Angebot → AB → Aufmaß → Abschlag → Nachtrag → Schluss → OPOS → Freigabe ---
+    createRechnungFromAngebot: (angebotId, opts) => ipcRenderer.invoke('workflow:createRechnungFromAngebot', angebotId, opts),
+    createRechnungFromAuftrag: (auftragId, opts) => ipcRenderer.invoke('workflow:createRechnungFromAuftrag', auftragId, opts),
+    createAbschlagFromAufmass: (projectId, opts) => ipcRenderer.invoke('workflow:createAbschlagFromAufmass', projectId, opts),
+    createSchlussrechnung: (projectId, opts) => ipcRenderer.invoke('workflow:createSchlussrechnung', projectId, opts),
+    verifyAufmassBlatt: (blattId) => ipcRenderer.invoke('workflow:verifyAufmassBlatt', blattId),
+    getSecurityRetentions: (projectId) => ipcRenderer.invoke('workflow:getSecurityRetentions', projectId),
+    releaseSecurityRetention: (retentionId, opts) => ipcRenderer.invoke('workflow:releaseSecurityRetention', retentionId, opts),
+    getVorgangskette: (projectId) => ipcRenderer.invoke('workflow:getVorgangskette', projectId),
 
     // --- EFB-Preisblätter 221 & 223 (VHB Bund) ---
     getEfbKalkulation: (projectId) => ipcRenderer.invoke('efb:getKalkulation', projectId),
@@ -63,41 +74,6 @@ contextBridge.exposeInMainWorld('api', {
     getControllingStats: (projectId) => ipcRenderer.invoke('db:getControllingStats', projectId),
 
     saveProjekt: (projekt) => ipcRenderer.invoke('db:saveProjekt', projekt),
-
-    // --- Objektverwaltung (F1) ---
-    getObjektBaum: () => ipcRenderer.invoke('db:getObjektBaum'),
-    saveLiegenschaft: (data) => ipcRenderer.invoke('db:saveLiegenschaft', data),
-    deleteLiegenschaft: (id) => ipcRenderer.invoke('db:deleteLiegenschaft', id),
-    saveGebaeude: (data) => ipcRenderer.invoke('db:saveGebaeude', data),
-    deleteGebaeude: (id) => ipcRenderer.invoke('db:deleteGebaeude', id),
-    saveEtage: (data) => ipcRenderer.invoke('db:saveEtage', data),
-    deleteEtage: (id) => ipcRenderer.invoke('db:deleteEtage', id),
-    saveRaum: (data) => ipcRenderer.invoke('db:saveRaum', data),
-    deleteRaum: (id) => ipcRenderer.invoke('db:deleteRaum', id),
-    getObjektDetails: (objektTyp, objektId) => ipcRenderer.invoke('db:getObjektDetails', objektTyp, objektId),
-    getObjektHistorie: (objektTyp, objektId, optionen = {}) => ipcRenderer.invoke('db:getObjektHistorie', objektTyp, objektId, optionen),
-
-    // --- Dauerrechnungen (F2) ---
-    getAbrechnungsplaene: (filter = {}) => ipcRenderer.invoke('db:getAbrechnungsplaene', filter),
-    saveAbrechnungsplan: (plan, positionen = []) => ipcRenderer.invoke('db:saveAbrechnungsplan', plan, positionen),
-    deleteAbrechnungsplan: (id) => ipcRenderer.invoke('db:deleteAbrechnungsplan', id),
-    updateAbrechnungsplanStatus: (id, aktiv) => ipcRenderer.invoke('db:updateAbrechnungsplanStatus', id, aktiv),
-    getPlanLaeufe: (planId) => ipcRenderer.invoke('db:getPlanLaeufe', planId),
-    dauerrechnungenVorschau: (stichdatum = null) => ipcRenderer.invoke('db:dauerrechnungenVorschau', stichdatum),
-    generiereFaelligeRechnungen: (optionen = {}) => ipcRenderer.invoke('db:generiereFaelligeRechnungen', optionen),
-    generiereSammelrechnung: (payload) => ipcRenderer.invoke('db:generiereSammelrechnung', payload),
-    storniereLauf: (laufId, grund) => ipcRenderer.invoke('db:storniereLauf', laufId, grund),
-    dauerrechnungenAutoRun: () => ipcRenderer.invoke('db:autoRunDauerrechnungen'),
-
-    // --- Putzplan & Reinigungs-LV (F3) ---
-    getPutzplan: (objektTyp, objektId) => ipcRenderer.invoke('db:getPutzplan', objektTyp, objektId),
-    saveLvBereich: (data) => ipcRenderer.invoke('db:saveLvBereich', data),
-    deleteLvBereich: (id) => ipcRenderer.invoke('db:deleteLvBereich', id),
-    saveLvPosition: (data, eintraege = []) => ipcRenderer.invoke('db:saveLvPosition', data, eintraege),
-    deleteLvPosition: (id) => ipcRenderer.invoke('db:deleteLvPosition', id),
-    getZuschlagsProfil: () => ipcRenderer.invoke('db:getZuschlagsProfil'),
-    saveZuschlagsProfil: (profil) => ipcRenderer.invoke('db:saveZuschlagsProfil', profil),
-    uebernehmeLvInAbrechnungsplan: (payload) => ipcRenderer.invoke('db:uebernehmeLvInAbrechnungsplan', payload),
 
     // --- E-Mail-Versand (F10) ---
     getSmtpKonten: () => ipcRenderer.invoke('smtp:getKonten'),
@@ -129,6 +105,8 @@ contextBridge.exposeInMainWorld('api', {
     markiereRuecklastschrift: (positionId, grund) => ipcRenderer.invoke('db:markiereRuecklastschrift', positionId, grund),
 
     saveEinstellung: (key, value) => ipcRenderer.invoke('db:saveEinstellung', key, value),
+    getEinstellung: (key) => ipcRenderer.invoke('db:getEinstellung', key),
+    getKumulativeAbrechnung: (projectId) => ipcRenderer.invoke('db:getKumulativeAbrechnung', projectId),
 
     // --- Phase 2: Zuschlagskalkulation & Mittellohn ---
     getZuschlagskalkulationStamm: (id) => ipcRenderer.invoke('kalkulation:getStammProfil', id),
@@ -183,15 +161,6 @@ contextBridge.exposeInMainWorld('api', {
     deleteVobMeldung: (id) => ipcRenderer.invoke('vob:delete', id),
     generateVobPdf: (id) => ipcRenderer.invoke('vob:generatePdf', id),
 
-    // --- Phase 3: Local-First P2P Sync Server & Konflikt-Schlichtung ---
-    getSyncStatus: () => ipcRenderer.invoke('sync:getStatus'),
-    configureSyncServer: (config) => ipcRenderer.invoke('sync:configure', config),
-    startSyncServer: () => ipcRenderer.invoke('sync:startServer'),
-    stopSyncServer: () => ipcRenderer.invoke('sync:stopServer'),
-    getSyncPairingPayload: () => ipcRenderer.invoke('sync:getPairingPayload'),
-    getSyncConflicts: () => ipcRenderer.invoke('sync:getConflicts'),
-    resolveSyncConflict: (conflictId, strategy, mergedData) => ipcRenderer.invoke('sync:resolveConflict', { conflictId, strategy, mergedData }),
-
     // --- Phase 4: Großhandel & IDS Connect 2.5 ---
     getIdsKonten: (filter) => ipcRenderer.invoke('ids:getKonten', filter),
     getIdsKonto: (id) => ipcRenderer.invoke('ids:getKonto', id),
@@ -232,8 +201,14 @@ contextBridge.exposeInMainWorld('api', {
     loadModalPartial: (modalName) => ipcRenderer.invoke('modals:loadPartial', modalName),
     loadAllModalPartials: () => ipcRenderer.invoke('modals:loadAll'),
 
-    // --- Universelle IPC-Invoke Methode & GAEB Ausschreibung / Bepreisung ---
-    invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
+    // --- GAEB Ausschreibung / Bepreisung (typisierte Kanäle, validiert via main/ipc/ipc-gaeb.js) ---
+    listGaebImports: () => ipcRenderer.invoke('gaeb:list-imports'),
+    saveGaebImport: (parsedData, options) => ipcRenderer.invoke('gaeb:save-import', { parsedData, options }),
+    loadGaebImport: (importId) => ipcRenderer.invoke('gaeb:load-import', importId),
+    deleteGaebImport: (importId) => ipcRenderer.invoke('gaeb:delete-import', importId),
+    linkGaebAngebot: (importId, angebotId, notes) => ipcRenderer.invoke('gaeb:link-angebot', { importId, angebotId, notes }),
+    getGaebLinkedAngebote: (importId) => ipcRenderer.invoke('gaeb:get-linked-angebote', importId),
+    getGaebOriginalBuffer: (importId) => ipcRenderer.invoke('gaeb:get-original-buffer', importId),
     createTenderDraft: (importId, options) => ipcRenderer.invoke('gaeb:create-tender-draft', { importId, options }),
     saveTenderDraft: (draftId, draftData) => ipcRenderer.invoke('gaeb:save-tender-draft', { draftId, draftData }),
     loadTenderDraft: (draftId) => ipcRenderer.invoke('gaeb:load-tender-draft', draftId),
@@ -241,6 +216,7 @@ contextBridge.exposeInMainWorld('api', {
     cloneTenderDraft: (draftId, options) => ipcRenderer.invoke('gaeb:clone-tender-draft', { draftId, options }),
     deleteTenderDraft: (draftId) => ipcRenderer.invoke('gaeb:delete-tender-draft', draftId),
     validateX84Export: (draftId) => ipcRenderer.invoke('gaeb:validate-x84-export', draftId),
-    exportX84: (draftId, options) => ipcRenderer.invoke('gaeb:export-x84', { draftId, options })
+    exportX84: (draftId, options) => ipcRenderer.invoke('gaeb:export-x84', { draftId, options }),
+    createAngebotFromDraft: (payload) => ipcRenderer.invoke('gaeb:create-angebot-from-draft', payload)
 });
 
